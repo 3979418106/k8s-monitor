@@ -16,22 +16,13 @@ spec:
       valueFiles:
         - values.yaml
       parameters:
-        # 钉钉 webhook 由 Argo CD 从 Secret 注入，不落 Git
+        # 占位符：部署时用 sed 从集群 Secret 注入真实 webhook，密钥不落 Git
         - name: alertmanager.dingtalk.webhookP0
-          valueFrom:
-            secretKeyRef:
-              name: dingtalk-webhooks
-              key: p0
+          value: "WEBHOOK_PLACEHOLDER"
         - name: alertmanager.dingtalk.webhookP1
-          valueFrom:
-            secretKeyRef:
-              name: dingtalk-webhooks
-              key: p1
+          value: "WEBHOOK_PLACEHOLDER"
         - name: alertmanager.dingtalk.webhookAll
-          valueFrom:
-            secretKeyRef:
-              name: dingtalk-webhooks
-              key: all
+          value: "WEBHOOK_PLACEHOLDER"
   destination:
     server: https://kubernetes.default.svc
     namespace: monitoring
