@@ -51,9 +51,12 @@ metadata:
   name: alertmanager
   namespace: monitoring
 spec:
+  # NodePort：浏览器访问 http://<任意节点IP>:30093
+  type: NodePort
   selector:
     app: alertmanager
   ports:
     - name: web
       port: 9093
       targetPort: 9093
+      nodePort: 30093

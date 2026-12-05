@@ -121,9 +121,12 @@ metadata:
   name: prometheus
   namespace: monitoring
 spec:
+  # NodePort：浏览器访问 http://<任意节点IP>:30090
+  type: NodePort
   selector:
     app: prometheus
   ports:
     - name: web
       port: 9090
       targetPort: 9090
+      nodePort: 30090
