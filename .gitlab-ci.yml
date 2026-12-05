@@ -9,7 +9,7 @@ variables:
   CHART_DIR: charts/observability-config
 
 before_script:
-  - echo "执行节点: $(hostname)"
+  - echo "node = $(hostname)"
   - helm version --short
   - promtool --version 2>&1 | head -2
 
