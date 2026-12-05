@@ -1,4 +1,5 @@
-# 可观测配置校验流水线
+# 可观测配置校验流水线（shell executor 版）
+# 在 k8s-master(148) 上直接调用宿主机工具：helm / promtool / yamllint
 # 核心思想：错误的配置绝不进入集群 —— 校验前置到 merge 阶段
 
 stages:
@@ -7,48 +8,42 @@ stages:
 variables:
   CHART_DIR: charts/observability-config
 
-# 复用镜像，避免每个 job 重复拉取
-.helm_base: &helm_base
-  image: alpine/helm:3.14.0
-  before_script:
-    - apk add --no-cache bash
+before_script:
+  - echo "执行节点: $(hostname)"
+  - helm version --short
+  - promtool --version 2>&1 | head -2
 
 # Job 1: Helm Chart 语法 + 渲染校验
 helm:lint:
   stage: validate
-  <<: *helm_base
   script:
-    - helm lint $CHART_DIR
-    - helm template observability-config $CHART_DIR > /dev/null
+    - helm lint "$CHART_DIR"
+    - helm template observability-config "$CHART_DIR" > /dev/null
     - echo "Helm chart 语法与渲染通过"
 
 # Job 2: Prometheus 告警规则语法校验（promtool 是 Prometheus 官方工具）
 promtool:check-rules:
   stage: validate
-  image: prom/prometheus:v2.51.2
-  entrypoint: [""]
   script:
-    - for f in $CHART_DIR/rules/*.yaml; do
-        echo "检查 $f";
-        promtool check rules "$f" || exit 1;
+    - |
+      for f in "$CHART_DIR"/rules/*.yaml; do
+        echo "检查 $f"
+        promtool check rules "$f" || exit 1
       done
     - echo "所有告警规则语法通过"
 
-# Job 3: YAML 规范校验
+# Job 3: YAML 规范校验（非阻塞，规范问题不阻断交付）
 yamllint:
   stage: validate
-  image: pipelinecomponents/yamllint:latest
   script:
-    - yamllint -c .yamllint $CHART_DIR rules/ || true
-    - echo "YAML 规范检查完成"
+    - yamllint -c .yamllint "$CHART_DIR"
   allow_failure: true
 
-# Job 4: 模板渲染后的关键资源断言（防止手误删掉关键资源）
+# Job 4: 渲染后关键资源断言，防止手误删掉关键资源
 render:assert:
   stage: validate
-  <<: *helm_base
   script:
-    - helm template observability-config $CHART_DIR --set prometheus.ruleMode=crd > /tmp/rendered.yaml
+    - helm template observability-config "$CHART_DIR" --set prometheus.ruleMode=crd > /tmp/rendered.yaml
     - grep -q "kind: PrometheusRule" /tmp/rendered.yaml
     - grep -q "kind: Secret" /tmp/rendered.yaml
-    - echo "关键资源渲染断言通过"
+    - echo "CRD 模式关键资源渲染断言通过"
