@@ -1,0 +1,33 @@
+# AppProject：限制 GitOps 的权限边界（最小权限原则）
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: observability
+  namespace: argocd
+spec:
+  description: 可观测平台配置项目
+  # 只允许来自这个仓库的配置
+  sourceRepos:
+    - 'https://gitlab.example.com/your-group/observability-gitops.git'
+  # 只允许部署到 monitoring 命名空间
+  destinations:
+    - namespace: monitoring
+      server: https://kubernetes.default.svc
+  # 禁止部署集群级资源，防止误操作
+  clusterResourceWhitelist: []
+  namespaceResourceWhitelist:
+    - group: ""
+      kind: ConfigMap
+    - group: ""
+      kind: Secret
+    - group: ""
+      kind: Service
+    - group: apps
+      kind: Deployment
+    - group: batch
+      kind: Job
+    - group: monitoring.coreos.com
+      kind: PrometheusRule
+  # 允许 selfHeal 和 prune 的资源类型
+  orphanedResources:
+    warn: true

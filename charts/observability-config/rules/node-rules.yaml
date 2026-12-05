@@ -1,0 +1,50 @@
+groups:
+  - name: node.rules
+    rules:
+      # ===== P0：节点宕机，立即响应 =====
+      - alert: NodeDown
+        expr: up{job="node-exporter"} == 0
+        for: 2m
+        labels:
+          severity: P0
+        annotations:
+          summary: "节点宕机 {{ $labels.instance }}"
+          description: "node-exporter 连续 2 分钟无法采集，节点 {{ $labels.instance }} 可能已失联"
+
+      # ===== P1：资源耗尽，30 分钟内处理 =====
+      - alert: NodeCPUHigh
+        expr: 100 - (avg by(instance) (rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100) > 85
+        for: 10m
+        labels:
+          severity: P1
+        annotations:
+          summary: "节点 CPU 使用率过高 {{ $labels.instance }}"
+          description: "CPU 使用率 {{ $value | printf \"%.1f\" }}% 持续 10 分钟超过 85%"
+
+      - alert: NodeMemoryHigh
+        expr: (1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100 > 90
+        for: 10m
+        labels:
+          severity: P1
+        annotations:
+          summary: "节点内存使用率过高 {{ $labels.instance }}"
+          description: "内存使用率 {{ $value | printf \"%.1f\" }}% 持续 10 分钟超过 90%"
+
+      - alert: NodeDiskWillFillIn4Hours
+        expr: predict_linear(node_filesystem_avail_bytes{fstype!~"tmpfs|overlay"}[6h], 4 * 3600) < 0
+        for: 10m
+        labels:
+          severity: P1
+        annotations:
+          summary: "节点磁盘预计 4 小时内写满 {{ $labels.instance }}"
+          description: "设备 {{ $labels.device }} 挂载点 {{ $labels.mountpoint }} 剩余空间不足"
+
+      # ===== P2：异常但可延后，工作时间内处理 =====
+      - alert: NodeDiskIOHigh
+        expr: rate(node_disk_io_time_seconds_total[5m]) > 0.9
+        for: 15m
+        labels:
+          severity: P2
+        annotations:
+          summary: "节点磁盘 IO 繁忙 {{ $labels.instance }}"
+          description: "磁盘 {{ $labels.device }} IO 利用率持续 15 分钟高于 90%"

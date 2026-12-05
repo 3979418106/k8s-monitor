@@ -1,0 +1,11 @@
+apiVersion: v2
+name: observability-config
+description: 可观测平台配置层 - 告警规则 / 告警治理 / 日志采集 / 大盘
+type: application
+version: 0.1.0
+appVersion: "1.0.0"
+keywords:
+  - prometheus
+  - alertmanager
+  - filebeat
+  - gitops

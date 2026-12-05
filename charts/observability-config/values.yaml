@@ -1,0 +1,57 @@
+# 可观测配置层 values
+# 适用于已手动部署 Prometheus + Grafana 的环境：本 Chart 只管理配置，不重装组件
+# 敏感值（钉钉 webhook）不要写进本文件，由 CI 变量通过 --set 注入
+
+global:
+  namespace: monitoring
+
+prometheus:
+  # configmap = 手动部署的原生 Prometheus（规则 ConfigMap 挂载 + reload）
+  # crd       = 已装 Prometheus Operator（PrometheusRule CR）
+  ruleMode: configmap
+  rulesConfigMapName: prometheus-rules
+  reload:
+    enabled: true
+    service: prometheus
+    port: 9090
+  crd:
+    name: observability-alerts
+    labels:
+      role: alert-rules
+      app: observability-config
+
+alertmanager:
+  # 手动部署时把此 Secret 挂到 Alertmanager 的 /etc/alertmanager 目录
+  configSecretName: alertmanager-config
+  resolveTimeout: 5m
+  route:
+    groupBy: [alertname, namespace]
+    groupWait: 30s
+    groupInterval: 5m
+    repeatInterval: 4h
+  # 钉钉通知：CI 中用 --set 注入，禁止提交真实地址到 Git
+  dingtalk:
+    webhookP0: ""
+    webhookP1: ""
+    webhookAll: ""
+    adapter:
+      enabled: true
+      name: dingtalk-webhook
+      image: timonwong/prometheus-webhook-dingtalk:v2.1.0
+      resources:
+        requests: { cpu: 20m, memory: 32Mi }
+        limits:   { memory: 96Mi }
+
+filebeat:
+  enabled: true
+  configName: filebeat-config
+  esHost: "http://elasticsearch:9200"
+  indexPrefix: "filebeat-%{+yyyy.MM.dd}"
+  # 多行日志合并：匹配堆栈首行，其余行归属上一条事件
+  multilinePattern: '^\s*(at\s|Caused by:|\d{4}-\d{2}-\d{2}[T ])'
+  ignoreOlder: "24h"
+
+grafanaDashboard:
+  enabled: true
+  configMapName: grafana-dashboards
+  label: observability

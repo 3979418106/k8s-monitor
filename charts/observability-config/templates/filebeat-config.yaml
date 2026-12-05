@@ -1,0 +1,37 @@
+{{- if .Values.filebeat.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Values.filebeat.configName }}
+  namespace: {{ .Values.global.namespace }}
+  labels:
+    app: observability-config
+data:
+  filebeat.yml: |
+    filebeat.inputs:
+      - type: container
+        paths:
+          - /var/log/containers/*.log
+        processors:
+          - add_kubernetes_metadata:
+              host: ${NODE_NAME}
+              matchers:
+                - logs_path:
+                    logs_path: "/var/log/containers/"
+
+    # 多行日志合并：Java/Python 堆栈归到上一条日志
+    multiline.pattern: '{{ .Values.filebeat.multilinePattern }}'
+    multiline.negate: true
+    multiline.match: after
+    multiline.timeout: 5s
+
+    ignore_older: {{ .Values.filebeat.ignoreOlder | quote }}
+
+    output.elasticsearch:
+      hosts: ["{{ .Values.filebeat.esHost }}"]
+      index: "{{ .Values.filebeat.indexPrefix }}"
+
+    setup.template.name: "filebeat"
+    setup.template.pattern: "filebeat-*"
+    setup.ilm.enabled: false
+{{- end }}

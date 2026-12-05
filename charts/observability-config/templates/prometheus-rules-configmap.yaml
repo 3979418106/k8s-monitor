@@ -1,0 +1,38 @@
+{{- if eq .Values.prometheus.ruleMode "configmap" }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Values.prometheus.rulesConfigMapName }}
+  namespace: {{ .Values.global.namespace }}
+  labels:
+    app: observability-config
+data:
+{{- range $path, $_ := .Files.Glob "rules/*.yaml" }}
+  {{ base $path }}: |
+{{ $.Files.Get $path | indent 4 }}
+{{- end }}
+---
+# 触发 Prometheus 热加载规则（无需重启 Pod）
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: prometheus-reload-{{ .Release.Revision }}
+  namespace: {{ .Values.global.namespace }}
+  annotations:
+    "helm.sh/hook": post-upgrade,post-install
+    "helm.sh/hook-delete-policy": before-hook-creation
+spec:
+  backoffLimit: 3
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: reload
+          image: curlimages/curl:8.5.0
+          command:
+            - /bin/sh
+            - -c
+            - |
+              curl -s -X POST http://{{ .Values.prometheus.reload.service }}:{{ .Values.prometheus.reload.port }}/-/reload
+              echo "Prometheus rules reloaded"
+{{- end }}

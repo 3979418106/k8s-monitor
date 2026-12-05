@@ -1,0 +1,52 @@
+# Argo CD Application：配置漂移自动修复的核心
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: observability-config
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: observability
+  source:
+    repoURL: 'https://gitlab.example.com/your-group/observability-gitops.git'
+    targetRevision: main
+    path: charts/observability-config
+    helm:
+      valueFiles:
+        - values.yaml
+      parameters:
+        # 钉钉 webhook 由 Argo CD 从 Secret 注入，不落 Git
+        - name: alertmanager.dingtalk.webhookP0
+          valueFrom:
+            secretKeyRef:
+              name: dingtalk-webhooks
+              key: p0
+        - name: alertmanager.dingtalk.webhookP1
+          valueFrom:
+            secretKeyRef:
+              name: dingtalk-webhooks
+              key: p1
+        - name: alertmanager.dingtalk.webhookAll
+          valueFrom:
+            secretKeyRef:
+              name: dingtalk-webhooks
+              key: all
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+  syncPolicy:
+    automated:
+      # 核心：有人改了集群里的配置，Argo CD 自动改回来
+      selfHeal: true
+      # 核心：Git 里删掉的资源，集群里也自动删除
+      prune: true
+    syncOptions:
+      - CreateNamespace=true
+      - PruneLast=true
+    retry:
+      limit: 3
+      backoff:
+        duration: 5s
+        factor: 2
+        maxDuration: 1m

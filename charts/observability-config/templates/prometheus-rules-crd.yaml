@@ -1,0 +1,15 @@
+{{- if eq .Values.prometheus.ruleMode "crd" }}
+{{- range $path, $_ := .Files.Glob "rules/*.yaml" }}
+{{- $name := base $path | trimSuffix ".yaml" }}
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: {{ $name }}
+  namespace: {{ $.Values.global.namespace }}
+  labels:
+{{ toYaml $.Values.prometheus.crd.labels | indent 4 }}
+spec:
+{{ $.Files.Get $path | indent 2 }}
+---
+{{- end }}
+{{- end }}

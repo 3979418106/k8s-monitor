@@ -1,0 +1,52 @@
+# Argo CD 低配部署参数（适配单节点 8G 环境）
+# 用法：helm install argocd argo/argo-cd -n argocd --create-namespace -f values-lowspec.yaml
+
+global:
+  # 关闭不需要的组件，节省内存
+  image:
+    repository: argoproj/argocd
+
+# 只保留 server + controller + repo-server 各 1 副本
+server:
+  replicas: 1
+  resources:
+    requests: { cpu: 50m, memory: 64Mi }
+    limits: { memory: 256Mi }
+  service:
+    type: NodePort
+
+controller:
+  replicas: 1
+  resources:
+    requests: { cpu: 100m, memory: 128Mi }
+    limits: { memory: 512Mi }
+
+repoServer:
+  replicas: 1
+  resources:
+    requests: { cpu: 50m, memory: 64Mi }
+    limits: { memory: 256Mi }
+
+# 关闭 dex（用本地 admin 账号），关闭 redis HA
+dex:
+  enabled: false
+
+redis:
+  enabled: true
+  resources:
+    requests: { cpu: 20m, memory: 32Mi }
+    limits: { memory: 128Mi }
+
+# 关闭 applicationset 控制器（本场景不需要）
+applicationSet:
+  enabled: false
+
+# 关闭通知（告警走钉钉，不走 Argo CD 通知）
+notifications:
+  enabled: false
+
+configs:
+  params:
+    server.insecure: "true"
+    # 关闭 UI 的自动刷新降负载
+    server.repo.server.disable.grpc: "true"

@@ -1,0 +1,149 @@
+{{- define "alertmanager.config" }}
+global:
+  resolve_timeout: {{ .Values.alertmanager.resolveTimeout }}
+  # 钉钉机器人加签密钥由 CI 注入，此处留空由 adapter 处理
+
+route:
+  # 所有告警先进入根节点，按严重级别分流
+  receiver: dingtalk-p2
+  group_by: {{ toYaml .Values.alertmanager.route.groupBy | nindent 4 }}
+  group_wait: {{ .Values.alertmanager.route.groupWait }}
+  group_interval: {{ .Values.alertmanager.route.groupInterval }}
+  repeat_interval: {{ .Values.alertmanager.route.repeatInterval }}
+  routes:
+    # P0 立即通知，不等待分组，缩短重复间隔
+    - matchers:
+        - severity = "P0"
+      receiver: dingtalk-p0
+      group_wait: 10s
+      repeat_interval: 30m
+      continue: false
+    # P1 常规分组
+    - matchers:
+        - severity = "P1"
+      receiver: dingtalk-p1
+      repeat_interval: 2h
+      continue: false
+    # P2 工作时间内通知，非工作时间静默（见 time_intervals）
+    - matchers:
+        - severity = "P2"
+      receiver: dingtalk-p2
+      repeat_interval: 12h
+      mute_time_intervals:
+        - offhours
+      continue: false
+
+# 抑制规则：节点宕机时，抑制该节点上的所有 Pod 告警，避免告警风暴
+inhibit_rules:
+  - source_matchers:
+      - alertname = "NodeDown"
+    target_matchers:
+      - severity =~ "P1|P2"
+    equal: ["instance"]
+  # 同一 Deployment 副本不足时，抑制其下的 Pod 重启告警（根因是副本不足）
+  - source_matchers:
+      - alertname = "KubeDeploymentReplicasMismatch"
+    target_matchers:
+      - alertname = "KubePodCrashLooping"
+    equal: ["namespace"]
+
+# 维护窗口：非工作时间静默 P2（时间按实际时区调整）
+time_intervals:
+  - name: offhours
+    time_intervals:
+      - weekdays: ["saturday", "sunday"]
+      - times:
+          - starttime: "20:00"
+            endtime: "08:00"
+
+receivers:
+  - name: dingtalk-p0
+    webhook_configs:
+      - url: "http://{{ .Values.alertmanager.dingtalk.adapter.name }}:8060/dingtalk/p0/send"
+        send_resolved: true
+  - name: dingtalk-p1
+    webhook_configs:
+      - url: "http://{{ .Values.alertmanager.dingtalk.adapter.name }}:8060/dingtalk/p1/send"
+        send_resolved: true
+  - name: dingtalk-p2
+    webhook_configs:
+      - url: "http://{{ .Values.alertmanager.dingtalk.adapter.name }}:8060/dingtalk/p2/send"
+        send_resolved: true
+  - name: "null"
+{{- end }}
+
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ .Values.alertmanager.configSecretName }}
+  namespace: {{ .Values.global.namespace }}
+  labels:
+    app: observability-config
+type: Opaque
+stringData:
+  alertmanager.yaml: |
+{{ include "alertmanager.config" . | indent 4 }}
+
+{{- if .Values.alertmanager.dingtalk.adapter.enabled }}
+---
+# 钉钉适配器配置：真实 webhook 由 CI 注入，不落 Git
+apiVersion: v1
+kind: Secret
+metadata:
+  name: dingtalk-webhook-config
+  namespace: {{ .Values.global.namespace }}
+type: Opaque
+stringData:
+  config.yml: |
+    targets:
+      p0:
+        url: "{{ .Values.alertmanager.dingtalk.webhookP0 }}"
+      p1:
+        url: "{{ .Values.alertmanager.dingtalk.webhookP1 }}"
+      p2:
+        url: "{{ .Values.alertmanager.dingtalk.webhookAll }}"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Values.alertmanager.dingtalk.adapter.name }}
+  namespace: {{ .Values.global.namespace }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: {{ .Values.alertmanager.dingtalk.adapter.name }}
+  template:
+    metadata:
+      labels:
+        app: {{ .Values.alertmanager.dingtalk.adapter.name }}
+    spec:
+      containers:
+        - name: webhook-dingtalk
+          image: {{ .Values.alertmanager.dingtalk.adapter.image }}
+          args:
+            - --config.file=/etc/webhook-dingtalk/config.yml
+          ports:
+            - containerPort: 8060
+          resources:
+{{ toYaml .Values.alertmanager.dingtalk.adapter.resources | indent 12 }}
+          volumeMounts:
+            - name: config
+              mountPath: /etc/webhook-dingtalk
+      volumes:
+        - name: config
+          secret:
+            secretName: dingtalk-webhook-config
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Values.alertmanager.dingtalk.adapter.name }}
+  namespace: {{ .Values.global.namespace }}
+spec:
+  selector:
+    app: {{ .Values.alertmanager.dingtalk.adapter.name }}
+  ports:
+    - port: 8060
+      targetPort: 8060
+{{- end }}
