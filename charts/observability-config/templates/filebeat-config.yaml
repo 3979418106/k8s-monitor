@@ -18,14 +18,13 @@ data:
               matchers:
                 - logs_path:
                     logs_path: "/var/log/containers/"
-
-    # 多行日志合并：Java/Python 堆栈归到上一条日志
-    multiline.pattern: '{{ .Values.filebeat.multilinePattern }}'
-    multiline.negate: true
-    multiline.match: after
-    multiline.timeout: 5s
-
-    ignore_older: {{ .Values.filebeat.ignoreOlder | quote }}
+        # 多行合并必须写在 input 内部（7.x 放顶层不生效）
+        # 以时间戳开头视为新日志，其余行（堆栈续行）合并到上一条
+        multiline.pattern: '{{ .Values.filebeat.multilinePattern }}'
+        multiline.negate: true
+        multiline.match: after
+        multiline.timeout: 5s
+        ignore_older: {{ .Values.filebeat.ignoreOlder | quote }}
 
     output.elasticsearch:
       hosts: ["{{ .Values.filebeat.esHost }}"]
@@ -34,4 +33,8 @@ data:
     setup.template.name: "filebeat"
     setup.template.pattern: "filebeat-*"
     setup.ilm.enabled: false
+    # 单节点 ES：主分片 1 + 副本 0，否则集群一直 yellow
+    setup.template.settings:
+      index.number_of_shards: 1
+      index.number_of_replicas: 0
 {{- end }}

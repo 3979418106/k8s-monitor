@@ -49,8 +49,8 @@ filebeat:
   configName: filebeat-config
   esHost: "http://elasticsearch:9200"
   indexPrefix: "filebeat-%{+yyyy.MM.dd}"
-  # 多行日志合并：匹配堆栈首行，其余行归属上一条事件
-  multilinePattern: '^\s*(at\s|Caused by:|\d{4}-\d{2}-\d{2}[T ])'
+  # 多行合并：匹配"新日志首行"（时间戳）， negate=true 表示不匹配的行合并到上一条
+  multilinePattern: '^\d{4}-\d{2}-\d{2}[T ]'
   ignoreOlder: "24h"
 
 grafanaDashboard:
