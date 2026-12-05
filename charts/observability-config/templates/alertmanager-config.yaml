@@ -95,6 +95,9 @@ metadata:
 type: Opaque
 stringData:
   config.yml: |
+    # 通知模板：改造自旧集群验证过的 dingtalk-template（P0/P1/P2 分级版）
+    templates:
+      - /etc/webhook-dingtalk/templates/dingtalk.tmpl
     targets:
       p0:
         url: "{{ .Values.alertmanager.dingtalk.webhookP0 }}"
@@ -102,6 +105,18 @@ stringData:
         url: "{{ .Values.alertmanager.dingtalk.webhookP1 }}"
       p2:
         url: "{{ .Values.alertmanager.dingtalk.webhookAll }}"
+---
+# 钉钉通知模板：复用旧集群经过验证的中文告警格式，去掉 team 硬编码
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: dingtalk-template
+  namespace: {{ .Values.global.namespace }}
+  labels:
+    app: observability-config
+data:
+  dingtalk.tmpl: |
+{{ .Files.Get "files/dingtalk.tmpl" | indent 4 }}
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -129,11 +144,20 @@ spec:
 {{ toYaml .Values.alertmanager.dingtalk.adapter.resources | indent 12 }}
           volumeMounts:
             - name: config
-              mountPath: /etc/webhook-dingtalk
+              mountPath: /etc/webhook-dingtalk/config.yml
+              subPath: config.yml
+            - name: template
+              mountPath: /etc/webhook-dingtalk/templates
       volumes:
         - name: config
           secret:
             secretName: dingtalk-webhook-config
+            items:
+              - key: config.yml
+                path: config.yml
+        - name: template
+          configMap:
+            name: dingtalk-template
 ---
 apiVersion: v1
 kind: Service

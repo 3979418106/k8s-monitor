@@ -57,3 +57,32 @@ groups:
         annotations:
           summary: "PVC 使用率过高 {{ $labels.namespace }}/{{ $labels.persistentvolumeclaim }}"
           description: "PVC 使用率 {{ $value | printf \"%.1f\" }}% 超过 90%"
+
+      # 以下 3 条复用自旧集群 promethus-rules.yml 中经过实际验证的规则
+      # 改造点：指标名适配新版 (pod_name -> pod)、阈值改为 P2、补充中文说明
+      - alert: PodNetworkReceiveHigh
+        expr: sum by(pod, namespace) (rate(container_network_receive_bytes_total{name=~"^k8s_.*"}[5m])) > 30 * 1024 * 1024
+        for: 10m
+        labels:
+          severity: P2
+        annotations:
+          summary: "Pod 网络入流量过高 {{ $labels.namespace }}/{{ $labels.pod }}"
+          description: "入流量持续 10 分钟超过 30MB/s（当前 {{ $value | printf \"%.0f\" }} B/s），排查异常流量"
+
+      - alert: PodNetworkTransmitHigh
+        expr: sum by(pod, namespace) (rate(container_network_transmit_bytes_total{name=~"^k8s_.*"}[5m])) > 30 * 1024 * 1024
+        for: 10m
+        labels:
+          severity: P2
+        annotations:
+          summary: "Pod 网络出流量过高 {{ $labels.namespace }}/{{ $labels.pod }}"
+          description: "出流量持续 10 分钟超过 30MB/s（当前 {{ $value | printf \"%.0f\" }} B/s），排查数据外传"
+
+      - alert: PodCPUThrottleHigh
+        expr: sum by(pod, namespace) (rate(container_cpu_cfs_throttled_seconds_total[5m])) > 0.5
+        for: 10m
+        labels:
+          severity: P2
+        annotations:
+          summary: "Pod CPU 被限流 {{ $labels.namespace }}/{{ $labels.pod }}"
+          description: "容器因 CPU limit 受限被 throttling，考虑调高 limits（旧集群同类型规则改造）"

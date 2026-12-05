@@ -1,0 +1,35 @@
+{{/* 钉钉通知模板 —— 改造自旧集群 /root/kube-promethus/dingding/dingtalk-template.yaml
+     关键改造：
+     1. 告警级别改用 P0/P1/P2 分级（旧版是 error/warning）
+     2. 去掉硬编码的团队字段（旧版依赖 team 标签，本项目不用）
+     3. 保留中文时间格式化、故障/恢复分区、标签遍历等经过验证的部分
+*/}}
+{{ define "ding.link.title" }}[{{ .Status | toUpper }}{{ if eq .Status "firing" }}:{{ .Alerts.Firing | len }}{{ end }}] {{ index .GroupLabels "alertname" }}{{ end }}
+
+{{ define "ding.link.content" }}#### \[{{ .Status | toUpper }}{{ if eq .Status "firing" }}:{{ .Alerts.Firing | len }}{{ end }}\] **{{ index .GroupLabels "alertname" }}**
+{{ if gt (len .Alerts.Firing) 0 -}}
+**==== 侦测到故障 ====**
+{{ range .Alerts.Firing }}
+---
+**告警级别:** {{ .Labels.severity | upper }}
+**触发时间:** {{ dateInZone "2006.01.02 15:04:05" (.StartsAt) "Asia/Shanghai" }}
+**事件信息:**
+{{ range .Annotations.SortedPairs }}> - {{ .Name }}: {{ .Value | markdown | html }}
+{{ end }}
+**事件标签:**
+{{ range .Labels.SortedPairs }}{{ if and (ne .Name "severity") (ne .Name "summary") }}> - {{ .Name }}: {{ .Value | markdown | html }}
+{{ end }}{{ end }}
+{{ end }}
+{{- end }}
+{{ if gt (len .Alerts.Resolved) 0 -}}
+**==== 故障已恢复 ====**
+{{ range .Alerts.Resolved }}
+---
+**告警级别:** {{ .Labels.severity | upper }}
+**恢复时间:** {{ dateInZone "2006.01.02 15:04:05" (.EndsAt) "Asia/Shanghai" }}
+**事件信息:**
+{{ range .Annotations.SortedPairs }}> - {{ .Name }}: {{ .Value | markdown | html }}
+{{ end }}
+{{- end }}
+{{- end }}
+{{ end }}
