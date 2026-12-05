@@ -37,7 +37,9 @@ alertmanager:
     adapter:
       enabled: true
       name: dingtalk-webhook
-      image: timonwong/prometheus-webhook-dingtalk:v2.1.0
+      # DNS 异常时可设为 Service ClusterIP 绕过解析，留空则用服务名
+      host: ""
+      image: swr.cn-north-4.myhuaweicloud.com/ddn-k8s/docker.io/timonwong/prometheus-webhook-dingtalk:v2.1.0
       resources:
         requests: { cpu: 20m, memory: 32Mi }
         limits:   { memory: 96Mi }

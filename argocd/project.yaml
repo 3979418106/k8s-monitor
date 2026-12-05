@@ -8,7 +8,7 @@ spec:
   description: 可观测平台配置项目
   # 只允许来自这个仓库的配置
   sourceRepos:
-    - 'https://gitlab.example.com/your-group/observability-gitops.git'
+    - 'http://111.231.87.218/root/k8s-monitor.git'
   # 只允许部署到 monitoring 命名空间
   destinations:
     - namespace: monitoring

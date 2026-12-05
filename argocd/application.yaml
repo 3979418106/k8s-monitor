@@ -9,8 +9,8 @@ metadata:
 spec:
   project: observability
   source:
-    repoURL: 'https://gitlab.example.com/your-group/observability-gitops.git'
-    targetRevision: main
+    repoURL: 'http://111.231.87.218/root/k8s-monitor.git'
+    targetRevision: master
     path: charts/observability-config
     helm:
       valueFiles:

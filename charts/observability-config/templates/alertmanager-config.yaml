@@ -53,21 +53,23 @@ time_intervals:
     time_intervals:
       - weekdays: ["saturday", "sunday"]
       - times:
-          - starttime: "20:00"
-            endtime: "08:00"
+          - start_time: "20:00"
+            end_time: "23:59"
+          - start_time: "00:00"
+            end_time: "08:00"
 
 receivers:
   - name: dingtalk-p0
     webhook_configs:
-      - url: "http://{{ .Values.alertmanager.dingtalk.adapter.name }}:8060/dingtalk/p0/send"
+      - url: "http://{{ .Values.alertmanager.dingtalk.adapter.host | default .Values.alertmanager.dingtalk.adapter.name }}:8060/dingtalk/p0/send"
         send_resolved: true
   - name: dingtalk-p1
     webhook_configs:
-      - url: "http://{{ .Values.alertmanager.dingtalk.adapter.name }}:8060/dingtalk/p1/send"
+      - url: "http://{{ .Values.alertmanager.dingtalk.adapter.host | default .Values.alertmanager.dingtalk.adapter.name }}:8060/dingtalk/p1/send"
         send_resolved: true
   - name: dingtalk-p2
     webhook_configs:
-      - url: "http://{{ .Values.alertmanager.dingtalk.adapter.name }}:8060/dingtalk/p2/send"
+      - url: "http://{{ .Values.alertmanager.dingtalk.adapter.host | default .Values.alertmanager.dingtalk.adapter.name }}:8060/dingtalk/p2/send"
         send_resolved: true
   - name: "null"
 {{- end }}
