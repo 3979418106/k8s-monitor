@@ -1,5 +1,5 @@
 # Kibana：低配 512Mi 上限，NodePort 30601 便于浏览器直接访问
-# 镜像备选：docker.elastic.co/kibana/kibana:7.17.18
+# 镜像走华为云 ddn-k8s 加速（docker.io 官方 library 镜像）
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -19,7 +19,7 @@ spec:
     spec:
       containers:
         - name: kibana
-          image: swr.cn-north-4.myhuaweicloud.com/ddn-k8s/docker.elastic.co/kibana/kibana:7.17.18
+          image: swr.cn-north-4.myhuaweicloud.com/ddn-k8s/docker.io/library/kibana:7.17.18
           env:
             - name: ELASTICSEARCH_HOSTS
               value: http://elasticsearch:9200

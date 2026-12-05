@@ -48,7 +48,7 @@ spec:
       serviceAccountName: filebeat
       containers:
         - name: filebeat
-          image: swr.cn-north-4.myhuaweicloud.com/ddn-k8s/docker.elastic.co/beats/filebeat:7.17.18
+          image: swr.cn-north-4.myhuaweicloud.com/ddn-k8s/docker.io/docker.elastic.co/beats/filebeat:7.17.2
           args:
             - -e
             - -c
